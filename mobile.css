@@ -1,0 +1,123 @@
+:root{
+  --paper:#f8f3eb;--card:#fffdf9;--ink:#352a24;--sub:#684f43;
+  --line:#e5d9ca;--rose:#995d53;--rose-light:#f1e3db;--accent:#643d32;
+  font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
+}
+body{background:var(--paper)}
+a,button,summary{-webkit-tap-highlight-color:#a56a531c}
+:focus-visible{outline:2px solid var(--rose);outline-offset:3px}
+.shell{max-width:580px;padding:0 max(16px,env(safe-area-inset-right)) 24px max(16px,env(safe-area-inset-left))}
+.mobile-top{display:flex;align-items:center;justify-content:space-between;min-height:66px;padding-top:env(safe-area-inset-top)}
+.brand{font-family:Georgia,serif;font-size:30px;letter-spacing:-.085em;line-height:1}
+.brand span{color:var(--rose);font-style:italic;font-weight:600}
+.text-button{min-height:44px;border-radius:8px;font-size:13px;color:var(--accent);text-underline-offset:4px}
+.button,.upload-label{min-height:46px;font-size:14px;line-height:1.3}
+.button{background:var(--accent)}
+.button:hover{background:#73483c}
+.paper{box-shadow:none}
+.mobile-hero{--hero-height:232px;position:relative;isolation:isolate;min-height:var(--hero-height);display:grid;align-items:center;overflow:hidden;border-radius:27px;background:#eee0d1}
+.hero-portrait{position:absolute;right:0;inset-block:0;width:50%;display:grid;place-items:end center;overflow:hidden;background:#eee5d8}
+.hero-portrait::before{content:"";display:block;width:min(100%,calc(var(--hero-height) * 2 / 3));aspect-ratio:2/3;background:url("/references/premium/hair/hair-02.webp") right bottom/400% 200% no-repeat}
+.mobile-hero-copy{position:relative;pointer-events:none;padding:26px clamp(16px,5vw,30px);max-width:65%}
+.mobile-hero p{margin:0;color:#724c3e;font-size:11px;font-weight:700;letter-spacing:.12em}
+.mobile-hero h1{font-family:"Songti SC","Noto Serif SC",SimSun,serif;font-size:clamp(29px,8.8vw,49px);line-height:1.15;letter-spacing:-.045em;margin:14px 0 18px;white-space:nowrap}
+.mobile-hero h1 em{color:#874d42}
+.hero-colors{display:flex;gap:6px}
+.hero-colors i{width:17px;height:17px;border-radius:50%;background:#b2705a}
+.hero-colors i:nth-child(2){background:#df9f84}
+.hero-colors i:nth-child(3){background:#f7e9c9}
+.hero-colors i:nth-child(4){background:#8ea8af}
+.mobile-intake{padding:18px;margin-top:14px;border-radius:22px}
+.mobile-intake h2{font-size:19px;line-height:1.35;margin:0 0 7px}
+.intake-tip{font-size:13px;color:var(--sub);line-height:1.7;margin:0}
+.photo-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:15px}
+.photo-actions .button{gap:6px;padding-inline:8px}
+.photo-actions svg{width:18px;height:18px;flex:none}
+.secondary{background:#f1e7dc;color:var(--accent);border:1px solid var(--line)}
+.secondary:hover{background:#ebe0d3}
+.intake-links{display:flex;justify-content:space-between;flex-wrap:wrap;margin:3px 0 -8px}
+.intake-links button:first-child{padding-left:0}
+.mobile-intake .photo-window{margin-top:12px;height:188px;background:#efe6dc}
+.mobile-intake .photo-window img{max-height:100%;width:100%;height:100%;object-fit:contain}
+#photo-status{margin-top:9px}
+.error-message{margin:8px 0 0}
+#report:focus{outline:0}
+.report-head{display:flex;justify-content:space-between;gap:8px;align-items:center;margin:7px 0 13px}
+.report-head .major-title{font-size:clamp(23px,6.2vw,31px);margin:0}
+.report-badge{font-size:11px;padding:6px 9px;border-radius:8px;text-align:center;flex:none}
+.mobile-result{padding:21px 16px 15px;background:#f2e6d8;text-align:center;border-radius:23px}
+.mobile-result .season-note{background:none;border:0;box-shadow:none;padding:0;transform:none}
+.season-note::before,.season-note h3::after{content:none}
+.season-note h3{font:600 12px/1.4 system-ui,sans-serif;letter-spacing:.12em;color:var(--accent);margin:0}
+.season-name{font-family:"Songti SC","Noto Serif SC",SimSun,serif;font-size:51px;line-height:1.1;margin:6px 0;color:var(--ink)}
+.season-en{background:none;transform:none;color:var(--sub);padding:0;font-size:17px}
+.season-labels{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 9px}
+.season-style{padding:3px 8px;border-radius:999px;color:var(--accent);background:#fff8ef;font-size:12px;font-weight:650}
+.profile-swatches{justify-content:center;gap:8px;margin-top:14px}
+.profile-swatches span{width:31px;height:31px}
+.season-note p{max-width:330px;font-size:14px;line-height:1.75;margin:12px 0 16px}
+.mobile-result .button{width:100%;max-width:340px}
+#save-status:empty{display:none}
+.report-extras,.drape-panel,.profile-settings{margin:10px 0 0;padding:12px 14px;border-radius:15px}
+.report-extras>summary,.drape-panel>summary,.profile-settings>summary{min-height:34px;font-size:13px;line-height:1.6;align-content:center}
+.report-extras .evidence-panel{padding:0}
+.candidate-grid{grid-template-columns:1fr;gap:7px}
+.candidate{padding:10px 12px}
+.candidate .mini-colors{margin-top:6px}
+.drape-pair{gap:8px}
+.drape-option{padding:8px 5px}
+.drape-option img{height:120px}
+.drape-panel>summary{display:flex;align-items:center;justify-content:space-between}
+.drape-panel>summary b::before{content:"+";display:inline-block;width:17px;color:var(--rose)}
+.drape-panel[open]>summary b::before{content:"−"}
+.drape-panel>summary span{margin:0}
+.drape-head .hint{flex:none;margin:0}
+.drape-skip{display:block;margin:4px auto 0;text-underline-offset:3px}
+.drape-skip[aria-pressed=true]{background:var(--rose-light)}
+.drape-actions{justify-content:space-between;gap:6px;margin-top:5px}
+.drape-actions .button:disabled{opacity:.45;cursor:default}
+.module-nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:4;margin:0 0 13px;border:1px solid var(--line);border-radius:15px;padding:4px;display:grid;grid-auto-columns:1fr;grid-auto-flow:column;gap:3px;background:#fffdf9;box-shadow:0 5px 14px #402b200d}
+.module-nav a{display:grid;place-items:center;min-height:44px;padding:4px;border-radius:13px;font-size:13px;font-weight:650;color:var(--sub)}
+.module-nav a[aria-current=page]{background:var(--accent);color:white}
+.analysis{margin-top:11px;padding:13px;border-radius:19px;scroll-margin-top:12px}
+.analysis .section-kicker,.analysis-number{display:none}
+.analysis h3{font-family:"Songti SC","Noto Serif SC",SimSun,serif;font-size:23px;margin:0 0 6px}
+.analysis-lead{font-size:13px;line-height:1.7;margin-bottom:10px}
+.module-guidance{margin:9px 0 10px;color:var(--sub);font-size:13px}
+.module-guidance summary{min-height:42px;align-content:center}
+.module-guidance .reason-grid{gap:6px;margin-top:6px;margin-bottom:0}
+.reason-grid div{padding:9px 11px}
+.gallery-top{margin-bottom:6px}
+.gallery-top small{color:var(--sub)}
+.gallery.recommendations{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:2px 0 5px;overflow:visible}
+.recommendations .option{border-radius:12px;padding-bottom:10px}
+.recommendations .option-copy{padding:9px}
+.recommendations .option strong{font:650 14px/1.45 system-ui,sans-serif;margin:0}
+.recommendations .option .observed-detail{padding-top:5px;margin:4px 0 0;font-size:12px;line-height:1.55}
+.recommendations .reference-tag{margin:4px;padding:3px 5px;font-size:9px}
+.recommendations .match-reasons{margin-top:8px;padding-top:5px}
+.recommendations .option details{font-size:12px}
+.recommendations .option details p{font-size:11px}
+.recommendations .card-detail{margin-top:3px}
+.card-detail>summary{display:list-item;min-height:32px;align-content:center}
+.recommendations .reference-makeup{aspect-ratio:1}
+.more-looks{margin:4px 0 1px}
+#gallery-color .option{flex:0 0 126px}
+#gallery-color .palette-swatch{height:87px;padding:7px}
+#gallery-color .option-copy{padding:8px 9px 0}
+.gallery-controls button{width:44px;height:44px}
+.hair-length-control{justify-content:space-between;gap:4px 8px;padding:8px 9px;margin:8px 0}
+.hair-length-control select,.form-grid select{font-size:16px;min-height:44px}
+.hair-colors{gap:6px;margin:8px 0}
+.hair-colors>span{grid-template-columns:20px auto;padding:5px 6px;gap:2px 5px}
+.hair-colors i{width:18px;height:18px}
+.hair-colors small{font-size:9px}
+.body-upload{background:#f3e9dc;margin:8px 0;padding:9px 10px}
+.body-upload .upload-row{gap:6px}
+.body-upload .upload-label{padding-inline:12px;display:inline-flex;align-items:center}
+.body-upload .body-preview{height:190px}.body-preview img{max-height:100%}
+#reference-preview{padding:9px 12px 12px;max-height:90dvh}
+#reference-preview form{position:sticky;top:-9px;z-index:2;background:var(--paper)}
+#preview-visual{max-width:min(100%,320px)}
+@media(max-width:350px){.mobile-intake{padding:14px}.mobile-hero{--hero-height:198px}.report-badge{max-width:103px}.analysis{padding:9px}.recommendations .option-copy{padding:7px}.audience-panel .form-grid,#style-preferences{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}

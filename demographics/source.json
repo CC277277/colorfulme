@@ -1,0 +1,13 @@
+{
+  "source": "https://github.com/justadudewhohacks/face-api.js",
+  "downloaded": "2026-11-21",
+  "privacy": "All detection, alignment, age and appearance-gender inference runs locally in the browser. No photos are sent to the upstream project.",
+  "license": "LICENSE.txt",
+  "note": "Weight shard filenames have a .bin extension locally; corresponding manifest paths were updated. Binary weights are unchanged.",
+  "sha256": {
+    "face-api.min.js": "5D66EC95338D7FCC365CE15481B8599BAF4B6E22C9A624B76D4CA821A669A659",
+    "age_gender_model-shard1.bin": "49F92BBC0AFEF2342C4385E4A2B0ACB6D7A727C6F0AA539499719A81ACF9ABAA",
+    "tiny_face_detector_model-shard1.bin": "B7503CE7DF31039B1C43316A9B865CAB6A70DD748CC602D3FA28B551503C3871",
+    "face_landmark_68_tiny_model-shard1.bin": "B98E9F2F7DA76F8A6DDA9741A36ED485B224B889D552DE2B2C1BB16217F67BFC"
+  }
+}

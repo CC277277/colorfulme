@@ -39,7 +39,7 @@ async function analyzeBody(file){
       if(run!==bodyState.run)return;
       if(!posePromise)posePromise=Promise.resolve().then(async()=>{
         if(typeof window.Pose!=='function')throw Error('全身模型未加载，请重启启动文件后刷新页面。');
-        const model=new window.Pose({locateFile:name=>'/pose/'+name});
+        const model=new window.Pose({locateFile:name=>new URL('./pose/'+name,import.meta.url).href});
         model.setOptions({modelComplexity:0,smoothLandmarks:false,enableSegmentation:false,minDetectionConfidence:.6});
         await model.initialize();return model;
       }).catch(error=>{posePromise=null;throw error;});
@@ -60,7 +60,7 @@ async function analyzeBody(file){
 function getModel(){
   if(!modelPromise)modelPromise=Promise.resolve().then(async()=>{
     if(typeof window.FaceMesh!=='function')throw Error('人脸模型未加载，请通过启动文件打开网站后刷新。');
-    const model=new window.FaceMesh({locateFile:name=>'/vendor/'+name});
+    const model=new window.FaceMesh({locateFile:name=>new URL('./vendor/'+name,import.meta.url).href});
     model.setOptions({maxNumFaces:2,refineLandmarks:true,minDetectionConfidence:.6});
     await model.initialize();
     return model;
@@ -252,6 +252,6 @@ for(const id of ['photo-camera','photo-input'])onPhotoSelected(id,analyze);
 $('body-select').addEventListener('click',()=>$('body-input').click());
 for(const id of ['body-camera','body-input'])onPhotoSelected(id,analyzeBody);
 $('body-remove').addEventListener('click',clearBody);
-$('sample-button').addEventListener('click',async()=>{try{const response=await fetch('/assets/sample-portrait.webp');if(!response.ok)throw Error('示例照片加载失败');await analyze(new File([await response.blob()],'sample.webp',{type:'image/webp'}),true);}catch(error){text('photo-error',error.message);$('photo-error').hidden=false;}});
+$('sample-button').addEventListener('click',async()=>{try{const response=await fetch('./assets/sample-portrait.webp');if(!response.ok)throw Error('示例照片加载失败');await analyze(new File([await response.blob()],'sample.webp',{type:'image/webp'}),true);}catch(error){text('photo-error',error.message);$('photo-error').hidden=false;}});
 $('save-report').addEventListener('click',saveCard);
 document.querySelectorAll('[data-gallery]').forEach(button=>button.addEventListener('click',()=>{const gallery=$('gallery-'+button.dataset.gallery);gallery.scrollBy({left:Number(button.dataset.shift)*250,behavior:'smooth'});}));

@@ -17,7 +17,8 @@ let modelPromise;
 export async function inferAudience(face){
  if(!modelPromise)modelPromise=(async()=>{
   if(!window.faceapi)throw Error('年龄与性别风格模型未加载');
-  await Promise.all([window.faceapi.nets.ageGenderNet.loadFromUri('/demographics'),window.faceapi.nets.tinyFaceDetector.loadFromUri('/demographics'),window.faceapi.nets.faceLandmark68TinyNet.loadFromUri('/demographics')]);
+  const modelFolder=new URL('./demographics',import.meta.url).href;
+  await Promise.all([window.faceapi.nets.ageGenderNet.loadFromUri(modelFolder),window.faceapi.nets.tinyFaceDetector.loadFromUri(modelFolder),window.faceapi.nets.faceLandmark68TinyNet.loadFromUri(modelFolder)]);
  })().catch(error=>{modelPromise=null;throw error;});
  await modelPromise;
  return audiencePrediction(await window.faceapi.detectSingleFace(face,new window.faceapi.TinyFaceDetectorOptions({inputSize:320,scoreThreshold:.5})).withFaceLandmarks(true).withAgeAndGender());

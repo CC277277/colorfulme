@@ -17,7 +17,7 @@ a,button,summary{-webkit-tap-highlight-color:#a56a531c}
 .paper{box-shadow:none}
 .mobile-hero{--hero-height:232px;position:relative;isolation:isolate;min-height:var(--hero-height);display:grid;align-items:center;overflow:hidden;border-radius:27px;background:#eee0d1}
 .hero-portrait{position:absolute;right:0;inset-block:0;width:50%;display:grid;place-items:end center;overflow:hidden;background:#eee5d8}
-.hero-portrait::before{content:"";display:block;width:min(100%,calc(var(--hero-height) * 2 / 3));aspect-ratio:2/3;background:url("/references/premium/hair/hair-02.webp") right bottom/400% 200% no-repeat}
+.hero-portrait::before{content:"";display:block;width:min(100%,calc(var(--hero-height) * 2 / 3));aspect-ratio:2/3;background:url("./references/premium/hair/hair-02.webp") right bottom/400% 200% no-repeat}
 .mobile-hero-copy{position:relative;pointer-events:none;padding:26px clamp(16px,5vw,30px);max-width:65%}
 .mobile-hero p{margin:0;color:#724c3e;font-size:11px;font-weight:700;letter-spacing:.12em}
 .mobile-hero h1{font-family:"Songti SC","Noto Serif SC",SimSun,serif;font-size:clamp(29px,8.8vw,49px);line-height:1.15;letter-spacing:-.045em;margin:14px 0 18px;white-space:nowrap}

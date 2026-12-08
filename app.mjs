@@ -57,6 +57,16 @@ async function analyzeBody(file){
   }
 }
 
+function setAnalysisStep(step,label=''){
+  $('analysis-loading').hidden=!step;
+  $('photo-status').hidden=!!step;
+  if(!step)return;
+  $('analysis-progress').value=step-1;
+  text('analysis-step-title',label);
+  text('analysis-step-count',`第 ${step} / 3 步`);
+  text('analysis-step-note',step===3?'最后一步，完成后就能看报告。':'首次分析需要加载模型，可能稍慢。');
+}
+
 function getModel(){
   if(!modelPromise)modelPromise=Promise.resolve().then(async()=>{
     if(typeof window.FaceMesh!=='function')throw Error('人脸模型未加载，请通过启动文件打开网站后刷新。');
@@ -93,8 +103,15 @@ async function analyze(file,sample=false){
   $('report').hidden=true;$('photo-error').hidden=true;text('save-status','');
   $('sample-button').disabled=true;
   try{
+    setAnalysisStep(1,sample?'正在准备示例照片…':'正在读取照片…');
+    if(sample){
+      const response=await fetch('./assets/sample-portrait.webp');
+      if(!response.ok)throw Error('示例照片加载失败');
+      const blob=await response.blob();
+      if(run!==state.run)return;
+      state.file=file=new File([blob],'sample.webp',{type:'image/webp'});
+    }
     if(!validPhoto(file))throw Error('请选择 25 MB 以内的 JPG、PNG、WebP 或 HEIC 照片。');
-    text('photo-status','正在读取照片…');
     const image=new Image(),url=URL.createObjectURL(file);image.src=url;
     try{await image.decode();}catch{URL.revokeObjectURL(url);throw Error('无法读取图片，请改用清晰的 JPG 或 PNG 文件。');}
     if(run!==state.run){URL.revokeObjectURL(url);return;}
@@ -104,7 +121,8 @@ async function analyze(file,sample=false){
     const canvas=document.createElement('canvas'),scale=Math.min(1,1200/Math.max(image.naturalWidth,image.naturalHeight));
     canvas.width=Math.round(image.naturalWidth*scale);canvas.height=Math.round(image.naturalHeight*scale);
     const context=canvas.getContext('2d',{willReadFrequently:true});context.drawImage(image,0,0,canvas.width,canvas.height);
-    text('photo-status','正在看看哪些颜色更衬你…');
+    setAnalysisStep(2,'正在看看哪些颜色更衬你…');
+    $('analysis-loading').scrollIntoView({block:'nearest'});
     const faces=await detect(canvas);if(run!==state.run)return;
     const imageData=context.getImageData(0,0,canvas.width,canvas.height);
     const features=extractFeatures(imageData,faces);
@@ -113,18 +131,20 @@ async function analyze(file,sample=false){
     const right=Math.min(canvas.width,(p[454].x+.12)*canvas.width),bottom=Math.min(canvas.height,(p[152].y+.06)*canvas.height);
     const crop=document.createElement('canvas');crop.width=360;crop.height=Math.round(360*(bottom-top)/(right-left));
     crop.getContext('2d').drawImage(canvas,left,top,right-left,bottom-top,0,0,crop.width,crop.height);state.crop=crop.toDataURL('image/jpeg',.9);
-    text('photo-status','正在为你挑选配色和造型参考…');
+    setAnalysisStep(3,'正在为你挑选配色和造型参考…');
     try{features.audience=await inferAudience(canvas);}catch{features.audience={ageBand:null,gender:null};}
     if(run!==state.run)return;
     text('audience-status',`照片估计为 ${AGE_NAMES[features.audience.ageBand]||'年龄待确认'} · ${GENDER_NAMES[features.audience.gender]||'风格待确认'}，可手动选择。`);
     state.features=features;updateReport();renderDrape();setReportReady(true);
-    text('photo-status','你的照片结果准备好了。');
+    text('photo-status','你的报告准备好了。');
+    setAnalysisStep(0);
     if($('drape-panel').open)$('drape-panel').scrollIntoView({block:'start'});
-    else showReport();
+    else $('resume-report').scrollIntoView({block:'center'});
   }catch(error){
     if(run!==state.run)return;
     text('photo-error',error.message||'分析未完成，请换一张自然光正脸照。');$('photo-error').hidden=false;
     text('photo-status','');
+    setAnalysisStep(0);
   }finally{if(run===state.run)$('sample-button').disabled=false;}
 }
 
@@ -184,10 +204,10 @@ function renderDrape(){
   container.hidden=!state.features;
   if(container.hidden){
     container.replaceChildren();
-    text('drape-intro','选好正脸照，就能用同一张脸试两种颜色。');
+    text('drape-intro','选一张正脸照，就能比较不同颜色衬不衬气色。');
     return;
   }
-  text('drape-intro','哪边更衬你，就选哪边。拿不准也可以选「看不出差别」。');
+  text('drape-intro','选更衬气色的一边，帮你复核照片初测的季型。');
   const test=DRAPES[state.drape],answer=state.drapeAnswers[test.id];
   const last=state.drape===DRAPES.length-1;
   container.innerHTML=`
@@ -202,10 +222,10 @@ function renderDrape(){
       </button>`).join('')}</div>
     <button class="text-button drape-skip" type="button" data-drape="skip" aria-pressed="${answer?.side==='skip'}">看不出差别</button>
     <div class="drape-actions">
-      <button class="text-button" type="button" id="drape-report">先看报告</button>
       ${state.drape>0?'<button class="text-button" type="button" id="drape-prev">上一组</button>':''}
-      <button class="button" type="button" id="drape-next" ${answer?'':'disabled'}>${last?'开始复核':'下一组'}</button>
-    </div>`;
+      <button class="button" type="button" id="drape-next" ${answer?'':'disabled'}>${last?'复核并查看报告':'下一组'}</button>
+    </div>
+    <button class="button secondary report-entry" type="button" id="drape-report">跳过自测，先看报告</button>`;
   const next=$('drape-next'),choices=container.querySelectorAll('[data-drape]');
   for(const button of choices)button.addEventListener('click',()=>{
     const side=button.dataset.drape;
@@ -252,6 +272,6 @@ for(const id of ['photo-camera','photo-input'])onPhotoSelected(id,analyze);
 $('body-select').addEventListener('click',()=>$('body-input').click());
 for(const id of ['body-camera','body-input'])onPhotoSelected(id,analyzeBody);
 $('body-remove').addEventListener('click',clearBody);
-$('sample-button').addEventListener('click',async()=>{try{const response=await fetch('./assets/sample-portrait.webp');if(!response.ok)throw Error('示例照片加载失败');await analyze(new File([await response.blob()],'sample.webp',{type:'image/webp'}),true);}catch(error){text('photo-error',error.message);$('photo-error').hidden=false;}});
+$('sample-button').addEventListener('click',()=>analyze(null,true));
 $('save-report').addEventListener('click',saveCard);
 document.querySelectorAll('[data-gallery]').forEach(button=>button.addEventListener('click',()=>{const gallery=$('gallery-'+button.dataset.gallery);gallery.scrollBy({left:Number(button.dataset.shift)*250,behavior:'smooth'});}));

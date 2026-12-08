@@ -24,8 +24,7 @@ function visual(asset){
 function picture(item){
   const asset=ASSETS[item.id];if(!asset)return '';
   references.set(item.id,{item,asset});
-  const label=asset.kind==='portrait'?'放大':'AI · 放大';
-  return `<button type="button" class="reference-visual reference-${item.category}" data-reference="${escape(item.id)}" aria-label="放大参考：${escape(item.name)}">${item.category==='makeup'?'<div class="makeup-image-window">'+visual(asset)+'</div>':visual(asset)}<span class="reference-tag">${label}</span></button>`;
+  return `<button type="button" class="reference-visual reference-${item.category}" data-reference="${escape(item.id)}" aria-label="放大参考：${escape(item.name)}">${item.category==='makeup'?'<div class="makeup-image-window">'+visual(asset)+'</div>':visual(asset)}<span class="reference-tag" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></svg></span></button>`;
 }
 function portraitCredit(item){
   const asset=ASSETS[item.id];if(asset?.kind!=='portrait')return '';

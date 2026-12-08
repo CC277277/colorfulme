@@ -151,16 +151,25 @@
           <input id="photo-camera" type="file" accept="image/*" capture="user" aria-label="拍正脸照" tabindex="-1">
           <input id="photo-input" type="file" accept="image/*" aria-label="从相册选正脸照" tabindex="-1">
         </div>
+        <div class="analysis-loading" id="analysis-loading" hidden>
+          <div class="analysis-loading-head" role="status" aria-atomic="true">
+            <span class="analysis-spinner" aria-hidden="true"></span>
+            <strong id="analysis-step-title"></strong>
+            <span id="analysis-step-count"></span>
+          </div>
+          <progress id="analysis-progress" max="3" value="0" aria-label="已完成的分析步骤"></progress>
+          <p class="hint" id="analysis-step-note"></p>
+        </div>
         <p id="photo-status" class="hint" role="status" aria-live="polite">照片只在你的浏览器里分析。</p>
         <p id="photo-error" class="error-message" role="alert" hidden></p>
+        <button class="button report-entry" id="resume-report" type="button" hidden>查看我的报告 <span aria-hidden="true">→</span></button>
         <div class="intake-links">
           <button class="text-button" id="sample-button" type="button">用示例体验</button>
-          <button class="text-button" id="resume-report" type="button" hidden>看我的报告</button>
         </div>
       </div>
       <details class="paper drape-panel" id="drape-panel">
-        <summary><b>色布对照自测</b><span>选做 · 6 组</span></summary>
-        <p class="hint" id="drape-intro">选好正脸照，就能用同一张脸试两种颜色。</p>
+        <summary><span class="drape-summary-copy"><b>色布对照自测</b><small>比较上脸效果，辅助判断季型</small></span><span class="drape-meta">选做 · 6 组</span></summary>
+        <p class="hint" id="drape-intro">选一张正脸照，就能比较不同颜色衬不衬气色。</p>
         <div id="drape-test" hidden></div>
       </details>
     </section>
@@ -191,7 +200,7 @@
         </div>
         <button class="button" id="save-report" type="button">保存配色卡</button>
         <p class="hint" id="save-status" role="status"></p>
-        <button class="text-button" id="do-drape" type="button">试试色布对照自测</button>
+        <button class="text-button" id="do-drape" type="button">用色布对照自测复核季型</button>
       </div>
 
       <section class="paper analysis" id="color-report">

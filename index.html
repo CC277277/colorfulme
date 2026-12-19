@@ -122,7 +122,13 @@
   .hair-length-control{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:0 0 20px;padding:14px 16px;background:#f8f3ec;border-radius:12px}.hair-length-control label{font-size:13px;font-weight:700}.hair-length-control select{padding:10px 14px;min-width:145px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:white}.hair-length-control span{font-size:12px;color:var(--sub)}.hair-length-control select:focus-visible{outline:3px solid var(--rose);outline-offset:2px}.audience-panel{padding:22px;margin-top:18px}.audience-panel .form-grid{margin-top:15px}.more-looks{margin:14px 0 8px}.more-looks:disabled{cursor:default;color:var(--sub)}
   .reference-hair{aspect-ratio:2/3;display:grid;place-items:center}.reference-hair .editorial-photo{width:min(100%,calc(150% * var(--reference-ratio, .666667)))}
   </style>
-  <link rel="stylesheet" href="./mobile.css">
+  <link rel="stylesheet" href="./mobile.css?v=1219">
+  <link rel="modulepreload" href="./color-engine.mjs">
+  <link rel="modulepreload" href="./season-data.mjs">
+  <link rel="modulepreload" href="./face-observations.mjs">
+  <link rel="modulepreload" href="./body-observations.mjs">
+  <link rel="modulepreload" href="./audience.mjs">
+  <link rel="modulepreload" href="./mobile-ui.mjs">
 </head>
 <body>
   <div class="shell">
@@ -162,6 +168,7 @@
         </div>
         <p id="photo-status" class="hint" role="status" aria-live="polite">照片只在你的浏览器里分析。</p>
         <p id="photo-error" class="error-message" role="alert" hidden></p>
+        <button class="button report-entry" id="retry-analysis" type="button" hidden>用这张照片重试</button>
         <button class="button report-entry" id="resume-report" type="button" hidden>查看我的报告 <span aria-hidden="true">→</span></button>
         <div class="intake-links">
           <button class="text-button" id="sample-button" type="button">用示例体验</button>
@@ -269,8 +276,6 @@
   </div>
   <dialog id="reference-preview"><form method="dialog"><button class="text-button" aria-label="关闭大图">关闭 ×</button></form><div id="preview-visual"></div><h3 id="preview-title"></h3><p id="preview-copy" class="hint"></p></dialog>
   <script defer src="./vendor/face_mesh.js"></script>
-  <script defer src="./pose/pose.js"></script>
-  <script defer src="./demographics/face-api.min.js"></script>
-  <script type="module" src="./app.mjs"></script>
+  <script type="module" src="./app.mjs?v=1219"></script>
 </body>
 </html>

@@ -104,6 +104,7 @@ a,button,summary{-webkit-tap-highlight-color:#a56a531c}
 .gallery-top{margin-bottom:6px}
 .gallery-top small{color:var(--sub)}
 .gallery.recommendations{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:2px 0 5px;overflow:visible}
+.gallery.recommendations>.hint{grid-column:1/-1;padding:12px;background:#f6eee4;border-radius:12px}
 .recommendations .option{border-radius:12px;padding-bottom:10px}
 .recommendations .option-copy{padding:9px}
 .recommendations .option strong{font:650 14px/1.45 system-ui,sans-serif;margin:0}

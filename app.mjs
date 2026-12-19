@@ -1,6 +1,5 @@
 import {extractFeatures,rankSeasons,DRAPES} from './color-engine.mjs';
 import {SEASONS} from './season-data.mjs';
-import {renderStyleReport,resetHairLength} from './style-report.mjs';
 import {observeStyle} from './face-observations.mjs';
 import {observeBody} from './body-observations.mjs';
 import {inferAudience,AGE_NAMES,GENDER_NAMES} from './audience.mjs';
@@ -9,12 +8,31 @@ import {showReport,setReportReady} from './mobile-ui.mjs';
 const $=id=>document.getElementById(id);
 const text=(id,value)=>$(id).textContent=value;
 const state={run:0,url:null,file:null,features:null,report:null,answers:{},drapeAnswers:{},drape:0,crop:null,sample:false};
-let modelPromise,queue=Promise.resolve();
+let modelPromise,styles,audienceScript,queue=Promise.resolve();
 const bodyState={run:0,url:null,observations:null};
 let posePromise,poseQueue=Promise.resolve();
 const photoFormats=/^image\/(?:jpeg|png|webp|hei[cf](?:-sequence)?)$/i;
 const photoExtension=/\.(?:jpe?g|png|webp|hei[cf])$/i;
 const validPhoto=file=>file&&file.size<=25*1024*1024&&(photoFormats.test(file.type)||(!file.type&&photoExtension.test(file.name)));
+
+function loadScript(src){
+  return new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    script.src=new URL(src,import.meta.url).href;
+    script.onload=resolve;
+    script.onerror=()=>reject(Error('加载未完成，请检查网络后重试。'));
+    document.head.append(script);
+  });
+}
+
+async function withTimeout(task,ms){
+  let timer;
+  try{
+    return await Promise.race([task,new Promise((_,reject)=>{
+      timer=setTimeout(()=>reject(Error('连接有点慢，请检查网络后重试。')),ms);
+    })]);
+  }finally{clearTimeout(timer);}
+}
 
 function clearBody(){
   bodyState.run++;bodyState.observations=null;
@@ -38,7 +56,7 @@ async function analyzeBody(file){
     const task=poseQueue.then(async()=>{
       if(run!==bodyState.run)return;
       if(!posePromise)posePromise=Promise.resolve().then(async()=>{
-        if(typeof window.Pose!=='function')throw Error('全身模型未加载，请重启启动文件后刷新页面。');
+        if(!window.Pose)await loadScript('./pose/pose.js');
         const model=new window.Pose({locateFile:name=>new URL('./pose/'+name,import.meta.url).href});
         model.setOptions({modelComplexity:0,smoothLandmarks:false,enableSegmentation:false,minDetectionConfidence:.6});
         await model.initialize();return model;
@@ -64,23 +82,31 @@ function setAnalysisStep(step,label=''){
   $('analysis-progress').value=step-1;
   text('analysis-step-title',label);
   text('analysis-step-count',`第 ${step} / 3 步`);
-  text('analysis-step-note',step===3?'最后一步，完成后就能看报告。':'首次分析需要加载模型，可能稍慢。');
+  text('analysis-step-note',step===2?'第一次需要下载分析文件，网速会影响等待时间。':step===3?'准备好了，正在分析你的肤色和明暗对比。':'照片只在你的浏览器里分析。');
 }
 
 function getModel(){
   if(!modelPromise)modelPromise=Promise.resolve().then(async()=>{
-    if(typeof window.FaceMesh!=='function')throw Error('人脸模型未加载，请通过启动文件打开网站后刷新。');
+    if(!window.FaceMesh)await loadScript('./vendor/face_mesh.js');
     const model=new window.FaceMesh({locateFile:name=>new URL('./vendor/'+name,import.meta.url).href});
     model.setOptions({maxNumFaces:2,refineLandmarks:true,minDetectionConfidence:.6});
-    await model.initialize();
+    await withTimeout(model.initialize(),60000);
     return model;
   }).catch(error=>{modelPromise=null;throw error;});
   return modelPromise;
 }
 
-function detect(canvas){
+function warmModel(){getModel().catch(()=>{});}
+// 省流量或慢速网络等用户开始选照片再下载。
+if(!navigator.connection?.saveData&&!/2g/.test(navigator.connection?.effectiveType||'')){
+  requestAnimationFrame(warmModel);
+}
+for(const id of ['photo-camera','photo-input'])$(id).addEventListener('click',warmModel);
+
+function detect(canvas,model,run){
   const task=queue.then(async()=>{
-    const model=await getModel();let result;
+    if(run!==state.run)return;
+    let result;
     model.reset();
     model.onResults(value=>{result=value;});
     await model.send({image:canvas});
@@ -95,16 +121,17 @@ async function analyze(file,sample=false){
   if(state.file!==file){
     document.querySelector('[name=ageBand]').value='auto';
     document.querySelector('[name=gender]').value='auto';
-    resetHairLength();
+    styles?.resetHairLength();
   }
-  if(state.file&&state.file!==file)clearBody();
+  if(state.file&&state.file!==file){state.features=null;clearBody();}
   state.file=file;state.features=null;state.report=null;state.answers={};state.drapeAnswers={};state.drape=0;state.crop=null;state.sample=sample;
   setReportReady(false);renderDrape();
   $('report').hidden=true;$('photo-error').hidden=true;text('save-status','');
-  $('sample-button').disabled=true;
+  $('sample-button').disabled=true;$('retry-analysis').hidden=true;
   try{
-    setAnalysisStep(1,sample?'正在准备示例照片…':'正在读取照片…');
-    if(sample){
+    setAnalysisStep(1,sample&&!file?'正在准备示例照片…':'正在读取照片…');
+    warmModel();
+    if(sample&&!file){
       const response=await fetch('./assets/sample-portrait.webp');
       if(!response.ok)throw Error('示例照片加载失败');
       const blob=await response.blob();
@@ -121,9 +148,17 @@ async function analyze(file,sample=false){
     const canvas=document.createElement('canvas'),scale=Math.min(1,1200/Math.max(image.naturalWidth,image.naturalHeight));
     canvas.width=Math.round(image.naturalWidth*scale);canvas.height=Math.round(image.naturalHeight*scale);
     const context=canvas.getContext('2d',{willReadFrequently:true});context.drawImage(image,0,0,canvas.width,canvas.height);
-    setAnalysisStep(2,'正在看看哪些颜色更衬你…');
+    setAnalysisStep(2,'正在准备色彩分析…');
     $('analysis-loading').scrollIntoView({block:'nearest'});
-    const faces=await detect(canvas);if(run!==state.run)return;
+    let model;
+    try{model=await getModel();}
+    catch{
+      if(run===state.run)$('retry-analysis').hidden=false;
+      throw Error('分析文件没能加载完成，请检查网络后重试。');
+    }
+    if(run!==state.run)return;
+    setAnalysisStep(3,'正在看看哪些颜色更衬你…');
+    const faces=await detect(canvas,model,run);if(run!==state.run)return;
     const imageData=context.getImageData(0,0,canvas.width,canvas.height);
     const features=extractFeatures(imageData,faces);
     features.observations=observeStyle(imageData,faces[0],features);
@@ -131,21 +166,66 @@ async function analyze(file,sample=false){
     const right=Math.min(canvas.width,(p[454].x+.12)*canvas.width),bottom=Math.min(canvas.height,(p[152].y+.06)*canvas.height);
     const crop=document.createElement('canvas');crop.width=360;crop.height=Math.round(360*(bottom-top)/(right-left));
     crop.getContext('2d').drawImage(canvas,left,top,right-left,bottom-top,0,0,crop.width,crop.height);state.crop=crop.toDataURL('image/jpeg',.9);
-    setAnalysisStep(3,'正在为你挑选配色和造型参考…');
-    try{features.audience=await inferAudience(canvas);}catch{features.audience={ageBand:null,gender:null};}
-    if(run!==state.run)return;
-    text('audience-status',`照片估计为 ${AGE_NAMES[features.audience.ageBand]||'年龄待确认'} · ${GENDER_NAMES[features.audience.gender]||'风格待确认'}，可手动选择。`);
+    features.audience={ageBand:null,gender:null};features.audiencePending=true;
+    text('audience-status','正在匹配造型，也可以直接选择你想参考的分组。');
     state.features=features;updateReport();renderDrape();setReportReady(true);
-    text('photo-status','你的报告准备好了。');
+    text('photo-status','色彩报告已准备好，正在匹配造型参考。');
     setAnalysisStep(0);
     if($('drape-panel').open)$('drape-panel').scrollIntoView({block:'start'});
     else $('resume-report').scrollIntoView({block:'center'});
+    void matchAudience(canvas,run);
   }catch(error){
     if(run!==state.run)return;
     text('photo-error',error.message||'分析未完成，请换一张自然光正脸照。');$('photo-error').hidden=false;
     text('photo-status','');
     setAnalysisStep(0);
   }finally{if(run===state.run)$('sample-button').disabled=false;}
+}
+
+async function detectAudience(canvas,run){
+  if(!window.faceapi){
+    if(!audienceScript)audienceScript=loadScript('./demographics/face-api.min.js').catch(error=>{
+      audienceScript=null;throw error;
+    });
+    await audienceScript;
+  }
+  if(run===state.run)return inferAudience(canvas);
+}
+
+async function matchAudience(canvas,run){
+  const features=state.features;
+  try{
+    const audience=await withTimeout(detectAudience(canvas,run),20000);
+    if(run!==state.run)return;
+    features.audience=audience;
+    text('audience-status',`照片估计为 ${AGE_NAMES[audience.ageBand]||'年龄待确认'} · ${GENDER_NAMES[audience.gender]||'风格待确认'}，可手动选择。`);
+  }catch{
+    if(run!==state.run)return;
+    text('audience-status','暂时无法识别照片分组，可手动选择年龄段和性别风格。');
+  }
+  features.audiencePending=false;
+  text('photo-status','色彩报告已准备好。');
+  updateStyles();
+}
+
+function updateStyles(){
+  if(!state.report)return;
+  if(styles){
+    styles.renderStyleReport({season:state.report.primary,features:state.features,axes:state.report.axes,body:bodyState.observations});
+    return;
+  }
+  const galleries=document.querySelectorAll('#report .gallery:not(#gallery-color)');
+  text('audience-current','正在匹配造型 · 可手动选择');
+  for(const gallery of galleries)gallery.textContent='正在准备造型参考…';
+  const run=state.run;
+  import('./style-report.mjs?v=1219').then(module=>{
+    if(run!==state.run)return;
+    styles=module;
+    updateStyles();
+  },()=>{
+    if(run!==state.run)return;
+    for(const gallery of galleries)gallery.textContent='造型参考暂时没能加载，请检查网络后刷新页面。';
+  });
 }
 
 function axisName(axis,value){
@@ -196,7 +276,7 @@ function updateReport(){
     button.innerHTML=`<div class="palette-swatch" style="background:${color.hex}"><span>${color.hex.toUpperCase()}</span></div><div class="option-copy"><span class="tag ${color.tag==='对照尝试'?'caution':''}">${color.tag}</span><strong>${color.name}</strong></div>`;
     button.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(color.hex);text('color-gallery-note','已复制 '+color.hex.toUpperCase());}catch{text('color-gallery-note',color.name+' · '+color.hex.toUpperCase());}});return button;
   }));
-  renderStyleReport({season:s,features:f,axes:r.axes,body:bodyState.observations});
+  updateStyles();
 }
 
 function renderDrape(){
@@ -273,5 +353,6 @@ $('body-select').addEventListener('click',()=>$('body-input').click());
 for(const id of ['body-camera','body-input'])onPhotoSelected(id,analyzeBody);
 $('body-remove').addEventListener('click',clearBody);
 $('sample-button').addEventListener('click',()=>analyze(null,true));
+$('retry-analysis').addEventListener('click',()=>analyze(state.file,state.sample));
 $('save-report').addEventListener('click',saveCard);
 document.querySelectorAll('[data-gallery]').forEach(button=>button.addEventListener('click',()=>{const gallery=$('gallery-'+button.dataset.gallery);gallery.scrollBy({left:Number(button.dataset.shift)*250,behavior:'smooth'});}));

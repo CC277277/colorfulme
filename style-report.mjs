@@ -37,7 +37,7 @@ const hairSteps={
   bun:'在后颈附近低位盘起。',
   braid:'把头发移向一侧编合。',
 };
-function renderGallery(category,rows){
+function renderGallery(category,rows,emptyMessage='这个偏好下暂时没找到合适的图，可以换个选项试试。'){
   const gallery=$('gallery-'+category);gallery.className='gallery recommendations';
   gallery.innerHTML=rows.map(({item,reasons,cautions})=>{
     let title=item.name;
@@ -67,7 +67,7 @@ function renderGallery(category,rows){
   let more=$('more-'+category);
   if(!more){more=document.createElement('button');more.id='more-'+category;more.className='text-button more-looks';more.type='button';gallery.after(more);more.addEventListener('click',()=>{if(expanded.has(category))expanded.delete(category);else expanded.add(category);renderStyleReport(current);});}
   more.textContent=expanded.has(category)?(rows.length>4?'收起':'已显示全部'):'查看更多';more.disabled=expanded.has(category)&&rows.length<=4;more.hidden=rows.length===0;more.setAttribute('aria-expanded',String(expanded.has(category)));
-  if(!rows.length)gallery.innerHTML='<p class="hint">这个偏好下暂时没找到合适的图，可以换个选项试试。</p>';
+  if(!rows.length)gallery.innerHTML=`<p class="hint">${escape(emptyMessage)}</p>`;
 }
 function section(id,lead,why,caution){text(id+'-lead',lead);text(id+'-why',why);text(id+'-caution',caution);}
 
@@ -75,15 +75,16 @@ export function renderStyleReport(context){
   if(context!==current)expanded.clear();
   current=context;references.clear();
   const preferences=Object.fromEntries(new FormData($('style-preferences'))),{season,features,axes,body}=context;
-  const detected=resolveAudience(features,preferences),confirmed=detected.gender&&detected.ageBand;
+  const detected=resolveAudience(features,preferences),confirmed=detected.gender&&detected.ageBand,pending=features.audiencePending&&!confirmed;
   const audience={ageBand:detected.ageBand||'young',gender:detected.gender||'female'};
   const length=chosenHairLength??(audience.gender==='male'?'short':'medium');
   $('hair-length').value=preferences.hairLength=length;
   const audienceLabel=`${AGE_NAMES[audience.ageBand]} · ${GENDER_NAMES[audience.gender]}`;
-  text('audience-current',`${confirmed?'模特分组':'参考分组'} · ${audienceLabel}`);
+  text('audience-current',pending?'正在匹配造型 · 可手动选择':`${confirmed?'模特分组':'参考分组'} · ${audienceLabel}`);
   const profile=faceProfile(features,preferences);
   const hairColors=hairColorIdeas(season,features);
   const selections=Object.fromEntries(['hair','makeup','outfit'].map(category=>{
+    if(pending)return [category,[]];
     const rows=selectLooks(illustratedLooks,category,{features,axes,preferences,season,body,audience},expanded.has(category)?8:4);
     if(!confirmed)for(const row of rows)row.reasons.unshift('模特分组待确认，本图用于比较造型');
     return [category,rows];
@@ -95,11 +96,11 @@ export function renderStyleReport(context){
   section('outfit',`先从${season.name}色卡里挑一个喜欢的颜色，搭你衣柜里最常穿的单品。`,
     body?'这几套也参考了全身照里的肩线、腰线和上下身比例。':'这几套参考了你的季型、脸部轮廓和穿衣偏好。可补全身照，再比较版型。',
     '衣服合不合身，试穿时看看肩线、腰线和活动起来是否舒服。');
-  for(const category of ['hair','makeup','outfit'])renderGallery(category,selections[category]);
+  for(const category of ['hair','makeup','outfit'])renderGallery(category,selections[category],pending?'正在挑选适合你的造型，准备好后会自动显示。也可以在「色彩」里手动选择分组。':undefined);
   section('style','看到喜欢的造型，可以只借一个颜色或一条线条。','这里参考了你喜欢的风格和常用场景。','点开卡片可以看对应造型和来源。');
-  $('style-report').hidden=audience.gender!=='female'||audience.ageBand==='senior'||!confirmed;
+  $('style-report').hidden=pending||audience.gender!=='female'||audience.ageBand==='senior'||!confirmed;
   document.querySelector('.module-nav a[href="#style-report"]').hidden=$('style-report').hidden;
-  renderGallery('style',confirmed&&audience.gender==='female'&&audience.ageBand!=='senior'?selectStars(STARS,preferences,axes,features,expanded.has('style')?8:4):[]);
+  renderGallery('style',confirmed&&audience.gender==='female'&&audience.ageBand!=='senior'?selectStars(STARS,preferences,axes,features,expanded.has('style')?8:4):[],pending?'正在匹配适合你的风格参考…':undefined);
   section('glasses','有喜欢的框形，可以带着这页去试戴。','这些框形参考了你的脸部线条、眼距和整体对比。','试戴时也留意鼻梁、镜腿是否舒服，尺寸和瞳距以实测为准。');
   renderGallery('glasses',frameIdeas(features,axes,preferences,expanded.has('glasses')?8:4));
 }

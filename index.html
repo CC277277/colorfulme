@@ -167,6 +167,7 @@
           <p class="hint" id="analysis-step-note"></p>
         </div>
         <p id="photo-status" class="hint" role="status" aria-live="polite">照片只在你的浏览器里分析。</p>
+        <p id="startup-delay" class="hint" role="status" hidden>页面还没加载完成。请检查网络，<a href="./" style="text-decoration:underline">点这里重新加载</a>。</p>
         <p id="photo-error" class="error-message" role="alert" hidden></p>
         <button class="button report-entry" id="retry-analysis" type="button" hidden>用这张照片重试</button>
         <button class="button report-entry" id="resume-report" type="button" hidden>查看我的报告 <span aria-hidden="true">→</span></button>
@@ -275,7 +276,9 @@
     </main>
   </div>
   <dialog id="reference-preview"><form method="dialog"><button class="text-button" aria-label="关闭大图">关闭 ×</button></form><div id="preview-visual"></div><h3 id="preview-title"></h3><p id="preview-copy" class="hint"></p></dialog>
-  <script defer src="./vendor/face_mesh.js"></script>
-  <script type="module" src="./app.mjs?v=1219"></script>
+  <script>
+    const startupTimer=setTimeout(()=>document.getElementById('startup-delay').hidden=false,12000);
+  </script>
+  <script type="module" src="./app.mjs?v=fix2" onload="clearTimeout(startupTimer);document.getElementById('startup-delay').hidden=true" onerror="document.getElementById('startup-delay').hidden=false"></script>
 </body>
 </html>

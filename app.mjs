@@ -8,7 +8,7 @@ import {showReport,setReportReady} from './mobile-ui.mjs';
 const $=id=>document.getElementById(id);
 const text=(id,value)=>$(id).textContent=value;
 const state={run:0,url:null,file:null,features:null,report:null,answers:{},drapeAnswers:{},drape:0,crop:null,sample:false};
-let modelPromise,styles,audienceScript,queue=Promise.resolve();
+let modelPromise,styles,audienceScript,queue=Promise.resolve(),cpuRetry=false;
 const bodyState={run:0,url:null,observations:null};
 let posePromise,poseQueue=Promise.resolve();
 const photoFormats=/^image\/(?:jpeg|png|webp|hei[cf](?:-sequence)?)$/i;
@@ -25,11 +25,11 @@ function loadScript(src){
   });
 }
 
-async function withTimeout(task,ms){
+async function withTimeout(task,ms,message='连接有点慢，请检查网络后重试。'){
   let timer;
   try{
     return await Promise.race([task,new Promise((_,reject)=>{
-      timer=setTimeout(()=>reject(Error('连接有点慢，请检查网络后重试。')),ms);
+      timer=setTimeout(()=>reject(Error(message)),ms);
     })]);
   }finally{clearTimeout(timer);}
 }
@@ -47,7 +47,7 @@ async function analyzeBody(file){
   try{
     if(!validPhoto(file))throw Error('请选择 25 MB 以内的 JPG、PNG、WebP 或 HEIC 全身照。');
     const image=new Image(),url=URL.createObjectURL(file);image.src=url;
-    try{await image.decode();}catch{URL.revokeObjectURL(url);throw Error('无法读取全身照，请改用清晰的 JPG 或 PNG 文件。');}
+    try{await withTimeout(image.decode(),15000);}catch{URL.revokeObjectURL(url);throw Error('无法读取全身照，请改用清晰的 JPG 或 PNG 文件。');}
     if(run!==bodyState.run){URL.revokeObjectURL(url);return;}
     bodyState.url=url;$('body-preview').src=url;$('body-preview-window').hidden=false;$('body-remove').hidden=false;
     const canvas=document.createElement('canvas'),scale=Math.min(1,1200/Math.max(image.naturalWidth,image.naturalHeight));
@@ -55,14 +55,16 @@ async function analyzeBody(file){
     text('body-status','正在看看哪些版型更衬你的比例…');
     const task=poseQueue.then(async()=>{
       if(run!==bodyState.run)return;
-      if(!posePromise)posePromise=Promise.resolve().then(async()=>{
+      if(!posePromise)posePromise=withTimeout(Promise.resolve().then(async()=>{
         if(!window.Pose)await loadScript('./pose/pose.js');
         const model=new window.Pose({locateFile:name=>new URL('./pose/'+name,import.meta.url).href});
         model.setOptions({modelComplexity:0,smoothLandmarks:false,enableSegmentation:false,minDetectionConfidence:.6});
         await model.initialize();return model;
-      }).catch(error=>{posePromise=null;throw error;});
-      const model=await posePromise;let result;model.reset();model.onResults(value=>result=value);
-      await model.send({image:canvas});return result?.poseLandmarks;
+      }),45000).catch(error=>{posePromise=null;throw error;});
+      const model=await posePromise;let result;model.onResults(value=>result=value);
+      try{model.reset();await withTimeout(model.send({image:canvas}),15000);}
+      catch{posePromise=null;throw Error('全身照识别未完成，请重新选择照片。');}
+      return result?.poseLandmarks;
     });
     poseQueue=task.catch(()=>{});
     const points=await task;if(run!==bodyState.run)return;
@@ -75,24 +77,87 @@ async function analyzeBody(file){
   }
 }
 
+let analysisStep=0;
 function setAnalysisStep(step,label=''){
+  analysisStep=step;
   $('analysis-loading').hidden=!step;
   $('photo-status').hidden=!!step;
   if(!step)return;
   $('analysis-progress').value=step-1;
   text('analysis-step-title',label);
   text('analysis-step-count',`第 ${step} / 3 步`);
-  text('analysis-step-note',step===2?'第一次需要下载分析文件，网速会影响等待时间。':step===3?'准备好了，正在分析你的肤色和明暗对比。':'照片只在你的浏览器里分析。');
+  text('analysis-step-note',step===2?'首次使用需要下载分析文件，完成后会自动继续。':step===3?'正在分析你的肤色和明暗对比。':'照片只在你的浏览器里分析。');
+  if(step===2)showDownload();
+}
+
+// 与当前 Face Mesh 的 SIMD 检测及两套文件大小保持一致，按解压后的字节数检查是否下载完整。
+const simd=window.WebAssembly?.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,4,1,96,0,0,3,2,1,0,10,9,1,7,0,65,0,253,15,26,11]));
+const sizes={
+  'face_mesh_solution_packed_assets.data':3986256,
+  [simd?'face_mesh_solution_simd_wasm_bin.wasm':'face_mesh_solution_wasm_bin.wasm']:simd?6161697:6084312,
+};
+const downloads={},loaded={},total=Object.values(sizes).reduce((a,b)=>a+b,0);
+const vendorURL=name=>new URL('./vendor/'+name,import.meta.url).href;
+function showDownload(){
+  if(analysisStep!==2)return;
+  const fraction=Object.values(loaded).reduce((a,b)=>a+b,0)/total;
+  $('analysis-progress').value=1+fraction*.9;
+  text('analysis-step-note',fraction===1?'下载完成，正在启动分析…':`分析文件已下载 ${Math.floor(fraction*100)}%，完成后会自动继续。`);
+}
+
+async function download(name){
+  for(let attempt=0;attempt<2;attempt++){
+    const controller=new AbortController();
+    const deadline=setTimeout(()=>controller.abort(),45000);
+    let timer;
+    const resetTimer=()=>{clearTimeout(timer);timer=setTimeout(()=>controller.abort(),12000);};
+    try{
+      loaded[name]=0;resetTimer();showDownload();
+      const response=await fetch(vendorURL(name),{cache:attempt?'reload':'force-cache',signal:controller.signal});
+      if(!response.ok)throw Error();
+      const reader=response.body?.getReader(),parts=[];
+      if(reader){
+        while(true){
+          const {done,value}=await reader.read();
+          if(done)break;
+          resetTimer();parts.push(value);loaded[name]+=value.length;
+          if(loaded[name]>sizes[name])throw Error();
+          showDownload();
+        }
+      }else parts.push(await response.arrayBuffer());
+      const blob=new Blob(parts,{type:name.endsWith('.wasm')?'application/wasm':'application/octet-stream'});
+      if(blob.size!==sizes[name])throw Error();
+      loaded[name]=blob.size;showDownload();
+      return blob;
+    }catch{
+      if(attempt)throw Error('分析文件下载中断，请切换网络后用原照片重试。');
+    }finally{clearTimeout(timer);clearTimeout(deadline);}
+  }
+}
+
+async function prepareModel(){
+  if(!window.WebAssembly)throw Error('当前浏览器不支持照片分析，请使用系统浏览器打开。');
+  const names=Object.keys(sizes);
+  // 其中一个请求失败时，保留已经完成或仍在进行的下载供原图重试。
+  for(const name of names){
+    if(!downloads[name])downloads[name]=download(name).catch(error=>{delete downloads[name];throw error;});
+  }
+  const script=window.FaceMesh||withTimeout(loadScript('./vendor/face_mesh.js'),15000);
+  const [blobs]=await Promise.all([Promise.all(names.map(name=>downloads[name])),script]);
+  const urls=Object.fromEntries(names.map((name,i)=>[name,URL.createObjectURL(blobs[i])]));
+  try{
+    const model=new window.FaceMesh({locateFile:name=>urls[name]||vendorURL(name)});
+    model.setOptions({maxNumFaces:2,refineLandmarks:true,minDetectionConfidence:.6,...(cpuRetry?{useCpuInference:true}:{})});
+    await withTimeout(model.initialize(),20000,'分析启动超时，请用这张照片重试。');
+    for(const name of names)delete downloads[name];
+    return model;
+  }catch{
+    throw Error('分析程序启动失败，请检查网络后重试。如果仍然失败，请用系统浏览器打开。');
+  }finally{Object.values(urls).forEach(url=>URL.revokeObjectURL(url));}
 }
 
 function getModel(){
-  if(!modelPromise)modelPromise=Promise.resolve().then(async()=>{
-    if(!window.FaceMesh)await loadScript('./vendor/face_mesh.js');
-    const model=new window.FaceMesh({locateFile:name=>new URL('./vendor/'+name,import.meta.url).href});
-    model.setOptions({maxNumFaces:2,refineLandmarks:true,minDetectionConfidence:.6});
-    await withTimeout(model.initialize(),60000);
-    return model;
-  }).catch(error=>{modelPromise=null;throw error;});
+  if(!modelPromise)modelPromise=prepareModel().catch(error=>{modelPromise=null;throw error;});
   return modelPromise;
 }
 
@@ -103,15 +168,25 @@ if(!navigator.connection?.saveData&&!/2g/.test(navigator.connection?.effectiveTy
 }
 for(const id of ['photo-camera','photo-input'])$(id).addEventListener('click',warmModel);
 
-function detect(canvas,model,run){
+function detect(canvas,run){
   const task=queue.then(async()=>{
     if(run!==state.run)return;
+    const model=await getModel();
+    if(run!==state.run)return;
+    setAnalysisStep(3,'正在看看哪些颜色更衬你…');
     let result;
-    model.reset();
-    model.onResults(value=>{result=value;});
-    await model.send({image:canvas});
-    if(!result)throw Error('人脸识别未完成，请刷新后重新选择照片。');
-    return result.multiFaceLandmarks||[];
+    try{
+      model.reset();
+      model.onResults(value=>{result=value;});
+      await withTimeout(model.send({image:canvas}),15000);
+      if(!result)throw Error();
+      return result.multiFaceLandmarks||[];
+    }catch{
+      modelPromise=null;
+      if(cpuRetry)throw Error('兼容模式也没能完成识别，请用系统浏览器打开，或换一张较小的正脸照。');
+      cpuRetry=true;
+      throw Error('人脸识别没有完成。重试会切换到兼容模式，无需重新选照片。');
+    }
   });
   queue=task.catch(()=>{});return task;
 }
@@ -126,21 +201,22 @@ async function analyze(file,sample=false){
   if(state.file&&state.file!==file){state.features=null;clearBody();}
   state.file=file;state.features=null;state.report=null;state.answers={};state.drapeAnswers={};state.drape=0;state.crop=null;state.sample=sample;
   setReportReady(false);renderDrape();
-  $('report').hidden=true;$('photo-error').hidden=true;text('save-status','');
+  $('report').hidden=true;$('photo-error').hidden=true;text('photo-error','');text('save-status','');
   $('sample-button').disabled=true;$('retry-analysis').hidden=true;
   try{
     setAnalysisStep(1,sample&&!file?'正在准备示例照片…':'正在读取照片…');
     warmModel();
     if(sample&&!file){
-      const response=await fetch('./assets/sample-portrait.webp');
-      if(!response.ok)throw Error('示例照片加载失败');
-      const blob=await response.blob();
+      const blob=await withTimeout(fetch('./assets/sample-portrait.webp').then(response=>{
+        if(!response.ok)throw Error('示例照片加载失败');
+        return response.blob();
+      }),15000);
       if(run!==state.run)return;
       state.file=file=new File([blob],'sample.webp',{type:'image/webp'});
     }
     if(!validPhoto(file))throw Error('请选择 25 MB 以内的 JPG、PNG、WebP 或 HEIC 照片。');
     const image=new Image(),url=URL.createObjectURL(file);image.src=url;
-    try{await image.decode();}catch{URL.revokeObjectURL(url);throw Error('无法读取图片，请改用清晰的 JPG 或 PNG 文件。');}
+    try{await withTimeout(image.decode(),15000);}catch{URL.revokeObjectURL(url);throw Error('无法读取图片，请改用清晰的 JPG 或 PNG 文件。');}
     if(run!==state.run){URL.revokeObjectURL(url);return;}
     if(state.url)URL.revokeObjectURL(state.url);state.url=url;
     $('selfie').src=url;$('selfie').hidden=false;$('upload-empty').hidden=true;
@@ -150,15 +226,13 @@ async function analyze(file,sample=false){
     const context=canvas.getContext('2d',{willReadFrequently:true});context.drawImage(image,0,0,canvas.width,canvas.height);
     setAnalysisStep(2,'正在准备色彩分析…');
     $('analysis-loading').scrollIntoView({block:'nearest'});
-    let model;
-    try{model=await getModel();}
-    catch{
+    let faces;
+    try{faces=await detect(canvas,run);}
+    catch(error){
       if(run===state.run)$('retry-analysis').hidden=false;
-      throw Error('分析文件没能加载完成，请检查网络后重试。');
+      throw error;
     }
     if(run!==state.run)return;
-    setAnalysisStep(3,'正在看看哪些颜色更衬你…');
-    const faces=await detect(canvas,model,run);if(run!==state.run)return;
     const imageData=context.getImageData(0,0,canvas.width,canvas.height);
     const features=extractFeatures(imageData,faces);
     features.observations=observeStyle(imageData,faces[0],features);
